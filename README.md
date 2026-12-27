@@ -57,6 +57,9 @@ curl -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/ingest-wu?mode=back
 
 You should get `{"inserted": N, ...}` and see rows in Table Editor → observations.
 
+To load past days, call it with `?mode=history&from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 days).
+Times that already have a reading are skipped, so re-running is safe.
+
 ### 4. Schedule it
 Open `supabase/migrations/002_schedule_ingest.sql`, replace `<PROJECT_REF>` and `<CRON_SECRET>`, run it in the SQL Editor.
 
