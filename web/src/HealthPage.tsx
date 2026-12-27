@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { BatteryTracker } from './components/BatteryTracker'
 import { isDemo, STATION_NAME, supabase } from './lib/data'
 import { ago, num } from './lib/format'
 import { duration, EXPECTED_7D, fetchHealth, type Health, type Outage } from './lib/health'
@@ -125,6 +126,8 @@ function Report() {
           sub={health.coldest ? `${day(health.coldest.at)}, last 90 days` : 'Last 90 days'}
         />
       </section>
+
+      <BatteryTracker />
 
       <section className="card list">
         <h2>Interruptions, last 90 days</h2>

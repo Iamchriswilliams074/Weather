@@ -25,16 +25,24 @@ returns void language sql set search_path = '' as $fn$
   delete from ops.fetch_failures where happened_at < now() - interval '90 days';
 $fn$;
 
+-- True when the signed-in person is on the list.
+create or replace function public.is_member()
+returns boolean language sql stable security definer set search_path = '' as $fn$
+  select exists (
+    select 1 from auth.users u join ops.members m on m.email = lower(u.email)
+    where u.id = auth.uid()
+  );
+$fn$;
+revoke execute on function public.is_member() from public, anon;
+grant execute on function public.is_member() to authenticated;
+
 create or replace function public.station_health()
 returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
 declare
   since  timestamptz := now() - interval '90 days';
   result jsonb;
 begin
-  if not exists (
-    select 1 from auth.users u join ops.members m on m.email = lower(u.email)
-    where u.id = auth.uid()
-  ) then
+  if not public.is_member() then
     raise exception 'This account does not have access' using errcode = '42501';
   end if;
 
