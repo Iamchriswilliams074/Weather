@@ -16,6 +16,18 @@ export type Observation = {
   uv_index: number | null
 }
 
+/** One station-local day, from the daily_summary table. */
+export type Day = {
+  day: string
+  observed_at: string
+  temp_high_f: number | null
+  temp_low_f: number | null
+  wind_avg_mph: number | null
+  gust_max_mph: number | null
+  pressure_avg: number | null
+  rain_total_in: number | null
+}
+
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const STATION_ID = (import.meta.env.VITE_STATION_ID as string) || 'KTNOOLTE104'
@@ -48,6 +60,41 @@ export async function fetchObservations(hours: number): Promise<Observation[]> {
     if (!data || data.length < 1000) break
   }
   return rows
+}
+
+export async function fetchDays(count: number): Promise<Day[]> {
+  let days: Omit<Day, 'observed_at'>[]
+  if (supabase) {
+    const since = new Date(Date.now() - count * 86_400_000).toISOString().slice(0, 10)
+    const { data, error } = await supabase
+      .from('daily_summary')
+      .select('day,temp_high_f,temp_low_f,wind_avg_mph,gust_max_mph,pressure_avg,rain_total_in')
+      .eq('station_id', STATION_ID)
+      .gte('day', since)
+      .order('day', { ascending: true })
+    if (error) throw new Error(error.message)
+    days = data ?? []
+  } else {
+    days = sampleDays(count)
+  }
+  // Plot each day at its local noon.
+  return days.map((d) => ({ ...d, observed_at: `${d.day}T12:00:00` }))
+}
+
+function sampleDays(count: number): Omit<Day, 'observed_at'>[] {
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.now() - (count - 1 - i) * 86_400_000)
+    const season = 60 - 22 * Math.cos((d.getMonth() / 12) * 2 * Math.PI) + Math.sin(i) * 5
+    return {
+      day: d.toISOString().slice(0, 10),
+      temp_high_f: +(season + 9).toFixed(1),
+      temp_low_f: +(season - 9).toFixed(1),
+      wind_avg_mph: +(3 + Math.sin(i / 3) * 2).toFixed(1),
+      gust_max_mph: +(14 + Math.sin(i / 3) * 9).toFixed(1),
+      pressure_avg: +(30.1 + Math.sin(i / 5) * 0.2).toFixed(2),
+      rain_total_in: i % 6 === 0 ? 0.4 : 0,
+    }
+  })
 }
 
 function sampleData(hours: number): Observation[] {

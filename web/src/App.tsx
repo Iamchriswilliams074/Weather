@@ -1,50 +1,66 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Chart } from './components/Chart'
-import { fetchObservations, isDemo, STATION_ID, STATION_NAME, type Observation } from './lib/data'
+import { fetchDays, fetchObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
 import { ago, compass, num, pressureTrend } from './lib/format'
 
+const YEAR_HOURS = 24 * 365
 const RANGES = [
   { label: '24h', hours: 24 },
   { label: '7d', hours: 24 * 7 },
   { label: '30d', hours: 24 * 30 },
+  { label: '1y', hours: YEAR_HOURS },
 ]
 const REFRESH_MS = 5 * 60_000
 
+type View = { hours: number; rows: Observation[]; days: Day[] | null }
+
 export default function App() {
   const [hours, setHours] = useState(24)
-  const [rows, setRows] = useState<Observation[]>([])
+  const [view, setView] = useState<View>({ hours: 24, rows: [], days: null })
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
-    try {
-      setRows(await fetchObservations(hours))
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    // Ignore a slow answer for a range the user has already left.
+    let current = true
+    const load = async () => {
+      try {
+        const yearly = hours === YEAR_HOURS
+        const [rows, days] = await Promise.all([
+          fetchObservations(yearly ? 24 : hours),
+          yearly ? fetchDays(365) : null,
+        ])
+        if (!current) return
+        setView({ hours, rows, days })
+        setError(null)
+      } catch (e) {
+        if (current) setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        if (current) setLoading(false)
+      }
+    }
+    load()
+    const id = setInterval(load, REFRESH_MS)
+    return () => {
+      current = false
+      clearInterval(id)
     }
   }, [hours])
 
-  useEffect(() => {
-    setLoading(true)
-    load()
-    const id = setInterval(load, REFRESH_MS)
-    return () => clearInterval(id)
-  }, [load])
-
+  const { rows, days } = view
   const latest = rows[rows.length - 1]
   const stats = useMemo(() => {
-    const temps = rows.map((r) => r.temp_f).filter((v): v is number => v != null)
-    const gusts = rows.map((r) => r.wind_gust_mph).filter((v): v is number => v != null)
+    const nums = (list: (number | null)[]) => list.filter((v): v is number => v != null)
+    const highs = nums(days ? days.map((d) => d.temp_high_f) : rows.map((r) => r.temp_f))
+    const lows = nums(days ? days.map((d) => d.temp_low_f) : rows.map((r) => r.temp_f))
+    const gusts = nums(days ? days.map((d) => d.gust_max_mph) : rows.map((r) => r.wind_gust_mph))
     return {
-      hi: temps.length ? Math.max(...temps) : null,
-      lo: temps.length ? Math.min(...temps) : null,
+      hi: highs.length ? Math.max(...highs) : null,
+      lo: lows.length ? Math.min(...lows) : null,
       maxGust: gusts.length ? Math.max(...gusts) : null,
       trend: pressureTrend(rows),
     }
-  }, [rows])
+  }, [rows, days])
 
   const stale = latest && Date.now() - new Date(latest.observed_at).getTime() > 30 * 60_000
 
@@ -81,7 +97,7 @@ export default function App() {
               <span className="label">Temperature</span>
               <span className="big">{num(latest.temp_f, 1)}°</span>
               <span className="muted">
-                Feels like {num(latest.feels_like_f)}° · {RANGES.find((r) => r.hours === hours)?.label} high {num(stats.hi)}° / low {num(stats.lo)}°
+                Feels like {num(latest.feels_like_f)}° · {RANGES.find((r) => r.hours === view.hours)?.label} high {num(stats.hi)}° / low {num(stats.lo)}°
               </span>
             </div>
             <Stat label="Humidity" value={`${num(latest.humidity_pct)}%`} sub={`Dew point ${num(latest.dewpoint_f)}°`} />
@@ -102,6 +118,7 @@ export default function App() {
           </section>
 
           <section className="charts">
+            {days ? <DailyCharts days={days} /> : (<>
             <Chart title="Temperature" unit="°F" minStep={1} rows={rows} series={[
               { key: 'temp_f', name: 'Temp', color: 'var(--c1)' },
               { key: 'dewpoint_f', name: 'Dew point', color: 'var(--c2)' },
@@ -116,10 +133,33 @@ export default function App() {
             <Chart title="Rain" unit="in" digits={2} minStep={0.05} fromZero area rows={rows} series={[
               { key: 'precip_total_in', name: 'Daily total', color: 'var(--c2)' },
             ]} />
+            </>)}
           </section>
         </>
       )}
     </main>
+  )
+}
+
+function DailyCharts({ days }: { days: Day[] }) {
+  if (!days.length) return <div className="card">No daily summaries yet.</div>
+  return (
+    <>
+      <Chart daily title="Temperature" unit="°F" minStep={5} rows={days} series={[
+        { key: 'temp_high_f', name: 'High', color: 'var(--c1)' },
+        { key: 'temp_low_f', name: 'Low', color: 'var(--c2)' },
+      ]} />
+      <Chart daily title="Wind" unit="mph" minStep={1} fromZero rows={days} series={[
+        { key: 'wind_avg_mph', name: 'Average', color: 'var(--c2)' },
+        { key: 'gust_max_mph', name: 'Strongest gust', color: 'var(--c3)' },
+      ]} />
+      <Chart daily title="Pressure" unit="inHg" digits={2} minStep={0.02} rows={days} series={[
+        { key: 'pressure_avg', name: 'Daily average', color: 'var(--c4)' },
+      ]} />
+      <Chart daily bars title="Rain" unit="in" digits={2} minStep={0.05} fromZero rows={days} series={[
+        { key: 'rain_total_in', name: 'Daily total', color: 'var(--c2)' },
+      ]} />
+    </>
   )
 }
 

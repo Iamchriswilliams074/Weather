@@ -63,6 +63,10 @@ Times that already have a reading are skipped, so re-running is safe.
 ### 4. Schedule it
 Open `supabase/migrations/002_schedule_ingest.sql`, replace `<PROJECT_REF>` and `<CRON_SECRET>`, run it in the SQL Editor.
 
+Then run `supabase/migrations/004_daily_summary.sql`, which keeps one summary row per day for the 1-year view.
+`005_import_past_year.sql` is an optional one-time import of the past year (about 35 minutes); afterwards run
+`006_finish_import.sql`.
+
 ### 5. Run the dashboard locally
 ```bash
 cd web

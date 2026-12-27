@@ -5,6 +5,7 @@ const TIME_STEPS = [5, 10, 15, 30, 60, 120, 180, 360, 720, DAY_MIN, 2 * DAY_MIN,
 /** Evenly spaced ticks on round local times, labelled by time, or by date at midnight and on longer ranges. */
 export function timeAxis(start: number, end: number, maxTicks = 6) {
   const spanMin = (end - start) / MINUTE
+  if (spanMin > 120 * DAY_MIN) return monthAxis(start, end, maxTicks)
   const step = TIME_STEPS.find((s) => spanMin / s <= maxTicks) ?? Math.ceil(spanMin / maxTicks / DAY_MIN) * DAY_MIN
   const ticks: number[] = []
   const d = new Date(start)
@@ -22,6 +23,18 @@ export function timeAxis(start: number, end: number, maxTicks = 6) {
     return at.toLocaleTimeString([], step < 60 ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' })
   }
   return { ticks, label }
+}
+
+function monthAxis(start: number, end: number, maxTicks: number) {
+  const from = new Date(start)
+  const step = Math.ceil((end - start) / (30.4 * DAY_MIN * MINUTE) / maxTicks)
+  const ticks: number[] = []
+  for (let m = 1; ; m += step) {
+    const t = new Date(from.getFullYear(), from.getMonth() + m, 1).getTime()
+    if (t > end) break
+    ticks.push(t)
+  }
+  return { ticks, label: (t: number) => new Date(t).toLocaleDateString([], { month: 'short' }) }
 }
 
 /** Round-number value axis. minStep stops tiny wobbles from filling the chart. */
