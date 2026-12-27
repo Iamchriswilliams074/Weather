@@ -102,18 +102,18 @@ export default function App() {
           </section>
 
           <section className="charts">
-            <Chart title="Temperature" unit="°F" rows={rows} hours={hours} series={[
+            <Chart title="Temperature" unit="°F" minStep={1} rows={rows} series={[
               { key: 'temp_f', name: 'Temp', color: 'var(--c1)' },
               { key: 'dewpoint_f', name: 'Dew point', color: 'var(--c2)' },
             ]} />
-            <Chart title="Wind" unit="mph" rows={rows} hours={hours} series={[
+            <Chart title="Wind" unit="mph" minStep={1} fromZero rows={rows} series={[
               { key: 'wind_speed_mph', name: 'Speed', color: 'var(--c2)' },
               { key: 'wind_gust_mph', name: 'Gust', color: 'var(--c3)' },
             ]} />
-            <Chart title="Pressure" unit="inHg" digits={2} rows={rows} hours={hours} series={[
+            <Chart title="Pressure" unit="inHg" digits={2} minStep={0.02} rows={rows} series={[
               { key: 'pressure_inhg', name: 'Pressure', color: 'var(--c4)' },
             ]} />
-            <Chart title="Rain" unit="in" digits={2} area rows={rows} hours={hours} series={[
+            <Chart title="Rain" unit="in" digits={2} minStep={0.05} fromZero area rows={rows} series={[
               { key: 'precip_total_in', name: 'Daily total', color: 'var(--c2)' },
             ]} />
           </section>

@@ -6,13 +6,6 @@ export const compass = (deg: number | null) =>
 export const num = (v: number | null | undefined, digits = 0) =>
   v == null ? '—' : v.toFixed(digits)
 
-export const timeLabel = (iso: string, hours: number) => {
-  const d = new Date(iso)
-  return hours > 48
-    ? d.toLocaleDateString([], { month: 'short', day: 'numeric' })
-    : d.toLocaleTimeString([], { hour: 'numeric' })
-}
-
 export const ago = (iso: string) => {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
   if (mins < 1) return 'just now'
