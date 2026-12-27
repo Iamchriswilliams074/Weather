@@ -16,30 +16,48 @@ type Props = {
   fromZero?: boolean
 }
 
+const GAP_MS = 30 * 60_000
+
 type Point = Partial<Observation> & { t: number }
 
-/** Keep charts fast: at most ~400 points no matter the range. */
-function downsample(rows: Observation[], max = 400) {
-  if (rows.length <= max) return rows
-  const step = Math.ceil(rows.length / max)
-  return rows.filter((_, i) => i % step === 0 || i === rows.length - 1)
+/** Keep charts fast, but always keep each stretch's highest and lowest reading so peaks survive. */
+function downsample(rows: Observation[], keys: (keyof Observation)[], buckets = 200) {
+  if (rows.length <= buckets * 2) return rows
+  const keep = new Set([0, rows.length - 1])
+  const size = rows.length / buckets
+  for (let b = 0; b < buckets; b++) {
+    const from = Math.floor(b * size)
+    const to = Math.floor((b + 1) * size)
+    for (const key of keys) {
+      let lo = -1
+      let hi = -1
+      for (let i = from; i < to; i++) {
+        const v = rows[i][key]
+        if (typeof v !== 'number') continue
+        if (lo < 0 || v < (rows[lo][key] as number)) lo = i
+        if (hi < 0 || v > (rows[hi][key] as number)) hi = i
+      }
+      if (lo >= 0) keep.add(lo).add(hi)
+    }
+  }
+  return [...keep].sort((a, b) => a - b).map((i) => rows[i])
 }
 
-/** Add an empty point inside long gaps so the line breaks instead of bridging missing data. */
-function withGaps(rows: Observation[]): Point[] {
-  const out: Point[] = []
-  const pts = rows.map((o) => ({ ...o, t: new Date(o.observed_at).getTime() }))
-  const typical = pts.length > 1 ? pts.map((p, i) => (i ? p.t - pts[i - 1].t : 0)).sort((a, b) => a - b)[pts.length >> 1] : 0
-  const limit = Math.max(30 * 60_000, typical * 3)
-  pts.forEach((p, i) => {
-    if (i && p.t - pts[i - 1].t > limit) out.push({ t: (p.t + pts[i - 1].t) / 2 })
-    out.push(p)
-  })
-  return out
+/** Thinned points, plus an empty one inside each long gap so the line breaks instead of bridging it. */
+function toPoints(rows: Observation[], keys: (keyof Observation)[]): Point[] {
+  const time = (o: Observation) => new Date(o.observed_at).getTime()
+  const points: Point[] = downsample(rows, keys).map((o) => ({ ...o, t: time(o) }))
+  // Look for gaps in the full data: thinned points are unevenly spaced.
+  for (let i = 1; i < rows.length; i++) {
+    const a = time(rows[i - 1])
+    const b = time(rows[i])
+    if (b - a > GAP_MS) points.push({ t: (a + b) / 2 })
+  }
+  return points.sort((a, b) => a.t - b.t)
 }
 
 export function Chart({ title, unit, rows, series, area, digits = 1, minStep, fromZero }: Props) {
-  const data = withGaps(downsample(rows))
+  const data = toPoints(rows, series.map((s) => s.key))
   const x = timeAxis(data[0].t, data[data.length - 1].t)
   const y = valueAxis(
     data.flatMap((p) => series.map((s) => p[s.key])).filter((v): v is number => typeof v === 'number'),
