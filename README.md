@@ -67,6 +67,13 @@ Then run `supabase/migrations/004_daily_summary.sql`, which keeps one summary ro
 `005_import_past_year.sql` is an optional one-time import of the past year (about 35 minutes); afterwards run
 `006_finish_import.sql`.
 
+### Private Station Health page (optional)
+`?page=health` shows interruptions, outdoor sensor dropouts and failed fetches to signed-in people only.
+1. Put your email address in `supabase/migrations/007_station_health.sql` and run it (don't commit the address).
+2. Authentication → Users → add that address. Supabase's built-in email only delivers to members of your Supabase organization.
+3. Authentication → turn off new sign-ups, set the Site URL to the published site, and add its `?page=health` address
+   to the redirect URLs.
+
 ### 5. Run the dashboard locally
 ```bash
 cd web

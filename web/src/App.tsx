@@ -137,6 +137,7 @@ export default function App() {
           </section>
         </>
       )}
+      <footer><a href="?page=health">Station health</a></footer>
     </main>
   )
 }

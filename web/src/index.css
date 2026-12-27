@@ -45,3 +45,22 @@ h2 { margin: 0; font-size: 1rem; font-weight: 600; }
   .hero { grid-column: 1 / -1; }
   .charts { grid-template-columns: 1fr; }
 }
+
+a { color: var(--accent); }
+footer { margin-top: 24px; font-size: 0.875rem; }
+.plain { background: var(--card); color: var(--text); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+
+.status { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; border-left-width: 5px; }
+.status.good { border-left-color: var(--c4); }
+.status.bad { border-left-color: #d9534f; }
+
+.signin { max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+.signin input { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--grid); background: var(--bg); color: var(--text); }
+.signin button { font: inherit; padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+.signin button:disabled { opacity: 0.6; }
+.problem { color: #d9534f; margin: 0; }
+
+.list { margin-bottom: 12px; }
+.list ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.list li { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--grid); }
+.list li .muted { margin: 0; overflow-wrap: anywhere; }

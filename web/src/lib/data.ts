@@ -35,7 +35,7 @@ export const STATION_NAME = (import.meta.env.VITE_STATION_NAME as string) || 'My
 
 /** No Supabase keys configured -> the app runs on generated sample data. */
 export const isDemo = !url || !key
-const supabase = isDemo ? null : createClient(url!, key!)
+export const supabase = isDemo ? null : createClient(url!, key!)
 
 const COLUMNS =
   'observed_at,temp_f,feels_like_f,dewpoint_f,humidity_pct,wind_speed_mph,wind_gust_mph,' +
