@@ -61,9 +61,10 @@ begin
     select 'station', any_at, null, null from latest where now() - any_at > interval '30 minutes'
     union all
     -- The console reported, but without the outdoor sensor: battery or radio signal.
+    -- Even one missed reading counts, as short dropouts are the early warning.
     select 'outdoor', r.started,
            (select min(o.observed_at) from obs o where o.observed_at > r.last_silent), r.temp_before
-    from silent_runs r where r.last_silent - r.started >= interval '10 minutes'
+    from silent_runs r
   )
   select jsonb_build_object(
     'last_reading', (select any_at from latest),
