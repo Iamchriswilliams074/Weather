@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chart } from './components/Chart'
+import { Alerts, Forecast } from './components/Forecast'
 import { WeatherTables } from './components/WeatherTables'
 import { fetchDays, fetchObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
 import { ago, compass, num, pressureTrend } from './lib/format'
@@ -87,13 +88,13 @@ export default function App() {
         </nav>
       </header>
 
+      <Alerts />
       {error && <div className="card error">Couldn't load data: {error}</div>}
       {!error && !loading && !latest && (
         <div className="card">No readings yet. Once the ingest job runs, data will show up here.</div>
       )}
 
       {latest && (
-        <>
           <section className="now">
             <div className="card hero">
               <span className="label">Temperature</span>
@@ -118,7 +119,12 @@ export default function App() {
               <Stat label="Sun" value={`${num(latest.solar_wm2)} W/m²`} sub={`UV index ${num(latest.uv_index)}`} />
             )}
           </section>
+      )}
 
+      <Forecast />
+
+      {latest && (
+        <>
           <section className="charts">
             {days ? <DailyCharts days={days} /> : (<>
             <Chart title="Temperature" unit="°F" minStep={1} rows={rows} series={[
