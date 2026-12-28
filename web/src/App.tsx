@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chart } from './components/Chart'
+import { WeatherTables } from './components/WeatherTables'
 import { fetchDays, fetchObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
 import { ago, compass, num, pressureTrend } from './lib/format'
 
@@ -12,11 +13,11 @@ const RANGES = [
 ]
 const REFRESH_MS = 5 * 60_000
 
-type View = { hours: number; rows: Observation[]; days: Day[] | null }
+type View = { hours: number; rows: Observation[]; allDays: Day[] }
 
 export default function App() {
   const [hours, setHours] = useState(24)
-  const [view, setView] = useState<View>({ hours: 24, rows: [], days: null })
+  const [view, setView] = useState<View>({ hours: 24, rows: [], allDays: [] })
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -26,12 +27,12 @@ export default function App() {
     const load = async () => {
       try {
         const yearly = hours === YEAR_HOURS
-        const [rows, days] = await Promise.all([
+        const [rows, allDays] = await Promise.all([
           fetchObservations(yearly ? 24 : hours),
-          yearly ? fetchDays(365) : null,
+          fetchDays(366),
         ])
         if (!current) return
-        setView({ hours, rows, days })
+        setView({ hours, rows, allDays })
         setError(null)
       } catch (e) {
         if (current) setError(e instanceof Error ? e.message : String(e))
@@ -47,7 +48,8 @@ export default function App() {
     }
   }, [hours])
 
-  const { rows, days } = view
+  const { rows, allDays } = view
+  const days = view.hours === YEAR_HOURS ? allDays : null
   const latest = rows[rows.length - 1]
   const stats = useMemo(() => {
     const nums = (list: (number | null)[]) => list.filter((v): v is number => v != null)
@@ -135,6 +137,7 @@ export default function App() {
             ]} />
             </>)}
           </section>
+          <WeatherTables days={allDays} count={Math.max(7, view.hours / 24)} monthly={days != null} />
         </>
       )}
       <footer><a href="?page=health">Station health</a></footer>

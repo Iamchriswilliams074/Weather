@@ -32,6 +32,9 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const STATION_ID = (import.meta.env.VITE_STATION_ID as string) || 'KTNOOLTE104'
 export const STATION_NAME = (import.meta.env.VITE_STATION_NAME as string) || 'My station'
+/** Daily totals follow the station's own midnight; keep in step with 009_fix_rain_totals.sql. */
+const STATION_TZ = 'America/New_York'
+export const stationToday = () => new Date().toLocaleDateString('en-CA', { timeZone: STATION_TZ })
 
 /** No Supabase keys configured -> the app runs on generated sample data. */
 export const isDemo = !url || !key

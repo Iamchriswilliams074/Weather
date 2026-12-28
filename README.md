@@ -65,7 +65,8 @@ Open `supabase/migrations/002_schedule_ingest.sql`, replace `<PROJECT_REF>` and 
 
 Then run `supabase/migrations/004_daily_summary.sql`, which keeps one summary row per day for the 1-year view.
 `005_import_past_year.sql` is an optional one-time import of the past year (about 35 minutes); afterwards run
-`006_finish_import.sql`.
+`006_finish_import.sql`. Then run `009_fix_rain_totals.sql`, which stops rain being counted twice when the station's
+counter resets an hour off after a clock change.
 
 ### Private Station Health page (optional)
 `?page=health` shows interruptions, outdoor sensor dropouts and failed fetches to signed-in people only.
