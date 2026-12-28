@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chart } from './components/Chart'
-import { Alerts, Forecast } from './components/Forecast'
+import { Alerts, Forecast, Hourly } from './components/Forecast'
 import { WeatherTables } from './components/WeatherTables'
 import { fetchDays, fetchObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
 import { ago, compass, num, pressureTrend } from './lib/format'
@@ -100,9 +100,10 @@ export default function App() {
               <span className="label">Temperature</span>
               <span className="big">{num(latest.temp_f, 1)}°</span>
               <span className="muted">
-                Feels like {num(latest.feels_like_f)}° · {RANGES.find((r) => r.hours === view.hours)?.label} high {num(stats.hi)}° / low {num(stats.lo)}°
+                {RANGES.find((r) => r.hours === view.hours)?.label} high {num(stats.hi)}° / low {num(stats.lo)}°
               </span>
             </div>
+            <Stat label="Feels like" value={`${num(latest.feels_like_f)}°`} sub={feelsNote(latest)} />
             <Stat label="Humidity" value={`${num(latest.humidity_pct)}%`} sub={`Dew point ${num(latest.dewpoint_f)}°`} />
             <Stat
               label="Wind"
@@ -121,6 +122,7 @@ export default function App() {
           </section>
       )}
 
+      <Hourly />
       <Forecast />
 
       {latest && (
@@ -149,6 +151,12 @@ export default function App() {
       <footer><a href="?page=health">Station health</a></footer>
     </main>
   )
+}
+
+function feelsNote({ temp_f, feels_like_f }: Observation) {
+  if (temp_f == null || feels_like_f == null) return 'No outdoor reading'
+  if (Math.abs(feels_like_f - temp_f) < 0.5) return 'Same as the temperature'
+  return feels_like_f < temp_f ? 'Wind chill' : 'Heat index'
 }
 
 function DailyCharts({ days }: { days: Day[] }) {

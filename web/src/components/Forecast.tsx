@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchAlerts, fetchForecast, RADAR, RADAR_PAGE, symbol, toDays, type Alert, type Period } from '../lib/nws'
+import { feelsLike, fetchAlerts, fetchForecast, fetchHourly, nextHours, RADAR, RADAR_PAGE, symbol, toDays, type Alert, type Hour, type Period } from '../lib/nws'
 import { num } from '../lib/format'
 
 const MINUTE = 60_000
@@ -46,6 +46,42 @@ export function Alerts() {
   )
 }
 
+const hour = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric' })
+
+/** One line on rain: NWS forecasts hour by hour, not minute by minute. */
+function rainOutlook(hours: Hour[]) {
+  const wet = hours.findIndex((h) => (h.probabilityOfPrecipitation?.value ?? 0) >= 15)
+  if (wet < 0) return `No rain expected in the next ${hours.length} hours`
+  const peak = Math.max(...hours.map((h) => h.probabilityOfPrecipitation?.value ?? 0))
+  return `Rain or snow possible ${wet === 0 ? 'this hour' : `from ${hour(hours[wet].startTime)}`}, up to ${peak}% chance`
+}
+
+export function Hourly() {
+  const { data, failed } = useRefreshed<Hour[]>(fetchHourly, 15 * MINUTE)
+  const hours = data ? nextHours(data, 8) : []
+  return (
+    <section className="card hourly">
+      <h2>Next few hours</h2>
+      <p className="muted">
+        {hours.length ? rainOutlook(hours) : failed ? "The hourly forecast isn't available right now." : 'Loading…'}
+      </p>
+      {hours.length > 0 && (
+        <ol tabIndex={0} aria-label="Hourly forecast">
+          {hours.map((h, i) => (
+            <li key={h.startTime} title={h.shortForecast}>
+              <span className="muted">{i === 0 ? 'Now' : hour(h.startTime)}</span>
+              <span className="symbol" role="img" aria-label={h.shortForecast}>{symbol(h.shortForecast, h.isDaytime)}</span>
+              <strong>{num(h.temperature)}°</strong>
+              <span className="muted">Feels {num(feelsLike(h))}°</span>
+              <span className="rain">{h.probabilityOfPrecipitation?.value ?? 0}% rain</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
 export function Forecast() {
   const { data, failed } = useRefreshed<Period[]>(fetchForecast, 30 * MINUTE)
   const [tick, setTick] = useState(0)
@@ -71,7 +107,7 @@ export function Forecast() {
               {days.map((d) => (
                 <tr key={d.name}>
                   <th scope="row">
-                    <span aria-hidden="true">{symbol(d.text)}</span> {d.name}
+                    <span aria-hidden="true">{symbol(d.text, d.high != null)}</span> {d.name}
                     <small>{d.text}</small>
                   </th>
                   <td>{d.high == null ? '—' : `${num(d.high)}°`}</td>
