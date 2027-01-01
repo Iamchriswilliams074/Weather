@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { feelsLike, fetchAlerts, fetchForecast, fetchHourly, nextHours, RADAR, RADAR_PAGE, symbol, toDays, type Alert, type Hour, type Period } from '../lib/nws'
 import { num } from '../lib/format'
+import { localTemperature } from '../lib/localForecast'
+import type { Observation } from '../lib/data'
 
 const MINUTE = 60_000
 
@@ -56,26 +58,36 @@ function rainOutlook(hours: Hour[]) {
   return `Rain or snow possible ${wet === 0 ? 'this hour' : `from ${hour(hours[wet].startTime)}`}, up to ${peak}% chance`
 }
 
-export function Hourly() {
+export function Hourly({ readings }: { readings: Observation[] }) {
+  const [local, setLocal] = useState(true)
   const { data, failed } = useRefreshed<Hour[]>(fetchHourly, 15 * MINUTE)
   const hours = data ? nextHours(data, 8) : []
   return (
     <section className="card hourly">
       <h2>Next few hours</h2>
+      <label><input type="checkbox" checked={local} onChange={e => setLocal(e.target.checked)} /> Station-adjusted temperature</label>
+      <p className="muted">Local estimates taper toward NWS over six hours; rain and alerts remain official NWS. Unavailable corrections use NWS.</p>
       <p className="muted">
         {hours.length ? rainOutlook(hours) : failed ? "The hourly forecast isn't available right now." : 'Loading…'}
       </p>
       {hours.length > 0 && (
         <ol tabIndex={0} aria-label="Hourly forecast">
-          {hours.map((h, i) => (
+          {hours.map((h, i) => {
+              const latest = readings.at(-1)
+              const actual = i === 0 && latest?.temp_f != null && Date.parse(latest.observed_at) <= Date.now() + MINUTE && Date.now() - Date.parse(latest.observed_at) <= 10 * MINUTE ? Math.round(latest.temp_f) : null
+              const adjusted = local && data ? localTemperature(data, readings, Math.max(Date.now(), Date.parse(h.startTime))) : null
+              const temperature = local ? actual ?? adjusted ?? h.temperature : h.temperature
+              return (
             <li key={h.startTime} title={h.shortForecast}>
               <span className="muted">{i === 0 ? 'Now' : hour(h.startTime)}</span>
               <span className="symbol" role="img" aria-label={h.shortForecast}>{symbol(h.shortForecast, h.isDaytime)}</span>
-              <strong>{num(h.temperature)}°</strong>
-              <span className="muted">Feels {num(feelsLike(h))}°</span>
+              <strong>{num(temperature)}°</strong>
+              {local && (actual != null || adjusted != null) && <span className="muted">{actual != null ? 'Station actual' : 'Local estimate'} · NWS {num(h.temperature)}°</span>}
+              <span className="muted">Feels {num(feelsLike({ ...h, temperature }))}°</span>
               <span className="rain">{h.probabilityOfPrecipitation?.value ?? 0}% rain</span>
             </li>
-          ))}
+              )
+            })}
         </ol>
       )}
     </section>
