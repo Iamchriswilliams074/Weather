@@ -65,6 +65,16 @@ export async function fetchObservations(hours: number): Promise<Observation[]> {
   return rows
 }
 
+/** Small independent query for current conditions; full history still refreshes every five minutes. */
+export async function fetchRecentObservations(after?: string): Promise<Observation[]> {
+  if (!supabase) return sampleData(2).filter(r => !after || r.observed_at > after)
+  let query = supabase.from('observations').select(COLUMNS).eq('station_id', STATION_ID)
+  query = after ? query.gt('observed_at', after) : query.gte('observed_at', new Date(Date.now() - 2 * 3600_000).toISOString())
+  const { data, error } = await query.order('observed_at', { ascending: false }).limit(120)
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as unknown as Observation[]).reverse()
+}
+
 export async function fetchDays(count: number): Promise<Day[]> {
   let days: Omit<Day, 'observed_at'>[]
   if (supabase) {
