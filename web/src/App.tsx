@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Chart } from './components/Chart'
 import { Alerts, Forecast, Hourly } from './components/Forecast'
 import { WeatherTables } from './components/WeatherTables'
-import { fetchDays, fetchObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
+import { fetchDays, fetchObservations, fetchRecentObservations, isDemo, STATION_ID, STATION_NAME, type Day, type Observation } from './lib/data'
 import { ago, compass, num, pressureTrend } from './lib/format'
 
 const YEAR_HOURS = 24 * 365
@@ -49,9 +49,42 @@ export default function App() {
     }
   }, [hours])
 
+  const [recent, setRecent] = useState<Observation[]>([])
+  const [liveError, setLiveError] = useState(false)
+  useEffect(() => {
+    let active = true
+    let busy = false
+    let buffer: Observation[] = []
+    const refresh = async () => {
+      if (!active || busy || document.visibilityState !== 'visible') return
+      busy = true
+      try {
+        const fresh = await fetchRecentObservations(buffer.at(-1)?.observed_at)
+        buffer = [...buffer, ...fresh].slice(-120)
+        if (active) { setRecent([...buffer]); setLiveError(false) }
+      } catch {
+        if (active) { setLiveError(true); setRecent([...buffer]) }
+      } finally { busy = false }
+    }
+    void refresh()
+    const id = setInterval(refresh, 30_000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', refresh)
+    return () => {
+      active = false
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', refresh)
+    }
+  }, [])
+
   const { rows, allDays } = view
   const days = view.hours === YEAR_HOURS ? allDays : null
-  const latest = rows[rows.length - 1]
+  const historyLatest = rows[rows.length - 1]
+  const liveLatest = recent.at(-1)
+  const latest = liveLatest && (!historyLatest || liveLatest.observed_at >= historyLatest.observed_at) ? liveLatest : historyLatest
   const stats = useMemo(() => {
     const nums = (list: (number | null)[]) => list.filter((v): v is number => v != null)
     const highs = nums(days ? days.map((d) => d.temp_high_f) : rows.map((r) => r.temp_f))
@@ -65,7 +98,9 @@ export default function App() {
     }
   }, [rows, days])
 
-  const stale = latest && Date.now() - new Date(latest.observed_at).getTime() > 30 * 60_000
+  const age = latest ? Date.now() - new Date(latest.observed_at).getTime() : 0
+  const stale = age > 10 * 60_000
+  const offline = age > 30 * 60_000
 
   return (
     <main>
@@ -75,7 +110,8 @@ export default function App() {
           <p className="muted">
             Station {STATION_ID}
             {latest && <> · updated {ago(latest.observed_at)}</>}
-            {stale && <span className="badge warn">Station may be offline</span>}
+            {stale && <span className="badge warn">{offline ? "Station may be offline" : "Readings are stale"}</span>}
+            {liveError && <span className="badge warn">Live refresh failed</span>}
             {isDemo && <span className="badge">Demo data</span>}
           </p>
         </div>
@@ -122,7 +158,7 @@ export default function App() {
           </section>
       )}
 
-      <Hourly />
+      <Hourly readings={recent.length ? recent : rows.slice(-120)} />
       <Forecast />
 
       {latest && (
