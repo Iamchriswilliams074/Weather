@@ -1,0 +1,6 @@
+# Weather rollout follow-up
+- Current cloud database contains about 103k observations and the live nightly prune deletes readings older than 365 days. Preserve current readings with a verified independent export before increasing the ingest rate or changing deletion.
+- After verified backup, adjust existing cron job (not a duplicate) from five minutes to two minutes, confirm successful runs, and monitor database size and quota.
+- Collect NWS hourly forecast snapshots centrally every 15 minutes, storing issuance and valid timestamps, temperature, and station ID separately from observations. Record forecast values before observing outcomes; deduplicate identical issuance/valid pairs. Keep only compact fields in cloud and copy to NAS before pruning. Track MAE by lead time and compare against original NWS on chronological holdout periods; do not claim historical learning until measured.
+- Retain original NWS alerts and radar. The first local-temperature feature is a heuristic, not a trained model. It falls back on stale or missing data. 
+- No NAS credentials or network ports required for initial frontend update; NAS archive will use an outbound-only authenticated pull. Do not automatically delete unverified records.
